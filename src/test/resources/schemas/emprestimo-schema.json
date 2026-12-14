@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Emprestimo JSON Schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "number"
+    },
+    "contaId": {
+      "type": "number"
+    },
+    "numeroConta": {
+      "type": "string"
+    },
+    "valor": {
+      "type": "number"
+    },
+    "parcelas": {
+      "type": "number"
+    },
+    "taxaMensal": {
+      "type": "number"
+    },
+    "valorParcela": {
+      "type": "number"
+    },
+    "valorTotal": {
+      "type": "number"
+    },
+    "motivo": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "parcelasPagas": {
+      "type": "number"
+    },
+    "contratadoEm": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "contaId",
+    "numeroConta",
+    "valor",
+    "parcelas",
+    "taxaMensal",
+    "valorParcela",
+    "valorTotal",
+    "status",
+    "parcelasPagas",
+    "contratadoEm"
+  ]
+}
