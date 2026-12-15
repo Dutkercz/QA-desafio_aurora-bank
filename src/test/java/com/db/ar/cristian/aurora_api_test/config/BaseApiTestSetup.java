@@ -1,7 +1,6 @@
 package com.db.ar.cristian.aurora_api_test.config;
 
 import com.db.ar.cristian.aurora_api_test.factory.ClientFactory;
-import com.db.ar.cristian.aurora_api_test.model.AccountRequest;
 import com.db.ar.cristian.aurora_api_test.model.ClientRequest;
 import com.db.ar.cristian.aurora_api_test.model.CustomTimeRequest;
 import com.db.ar.cristian.aurora_api_test.model.LoginRequest;
@@ -9,6 +8,7 @@ import io.restassured.RestAssured;
 import io.restassured.builder.RequestSpecBuilder;
 import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
+import org.testng.annotations.AfterSuite;
 import org.testng.annotations.BeforeSuite;
 
 import java.time.LocalDate;
@@ -18,6 +18,7 @@ import java.time.LocalTime;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public abstract class BaseApiTestSetup {
 
@@ -26,10 +27,11 @@ public abstract class BaseApiTestSetup {
     protected static Integer accountId;
     protected static ClientRequest clienteRendaNormal;
 
-
-
     @BeforeSuite
     public void setup() {
+        DatabaseCleanup.cleanTables("clientes", "contas", "emprestimos");
+        assertEquals(0, DatabaseCleanup.verifyTables("clientes"));
+
         RestAssured.baseURI = "http://localhost:8080/api";
 
         publicSpec = new RequestSpecBuilder()
@@ -39,24 +41,21 @@ public abstract class BaseApiTestSetup {
         clienteRendaNormal = ClientFactory.validClientRequest();
         var clientLogin = new LoginRequest(clienteRendaNormal.cpf(), clienteRendaNormal.senha());
 
-        var clientId = registerClient(clienteRendaNormal);
+        registerClient(clienteRendaNormal);
         var token = getLoginToken(clientLogin);
 
-        authSpec = new RequestSpecBuilder()
-                .addRequestSpecification(publicSpec)
-                .addHeader("Authorization", "Bearer "+ token)
-                .build();
+        authSpec = customAuthSpec(token);
+    }
 
-        accountId = given(authSpec)
-                .body(new AccountRequest("CORRENTE"))
-                .when()
-                    .post("/contas")
-                .then()
-                .log().ifValidationFails()
-                .statusCode(201)
-                .body("id", is(notNullValue()))
-                .body("clienteId", is(clientId))
-                .extract().path("id");
+    @AfterSuite
+    public void tearDown() {
+        DatabaseCleanup.cleanTables("clientes", "contas", "emprestimos");
+        assertEquals(0, DatabaseCleanup.verifyTables("clientes"));
+    }
+
+    protected static RequestSpecification customAuthSpec(String token) {
+        return new RequestSpecBuilder().addRequestSpecification(publicSpec)
+                                       .addHeader("Authorization", "Bearer " + token).build();
     }
 
     public static void resetTime(){
@@ -93,8 +92,8 @@ public abstract class BaseApiTestSetup {
                 .extract().path("token");
     }
 
-    protected static Integer registerClient(ClientRequest client) {
-        return given(publicSpec)
+    protected static void registerClient(ClientRequest client) {
+        given(publicSpec)
             .body(client)
         .when()
             .post("/clientes")
