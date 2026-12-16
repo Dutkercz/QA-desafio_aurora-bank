@@ -1,6 +1,7 @@
 package com.db.ar.cristian.aurora_api_test.config;
 
 import com.db.ar.cristian.aurora_api_test.factory.ClientFactory;
+import com.db.ar.cristian.aurora_api_test.model.AccountRequest;
 import com.db.ar.cristian.aurora_api_test.model.ClientRequest;
 import com.db.ar.cristian.aurora_api_test.model.CustomTimeRequest;
 import com.db.ar.cristian.aurora_api_test.model.LoginRequest;
@@ -11,9 +12,7 @@ import io.restassured.specification.RequestSpecification;
 import org.testng.annotations.AfterSuite;
 import org.testng.annotations.BeforeSuite;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.is;
@@ -24,7 +23,6 @@ public abstract class BaseApiTestSetup {
 
     protected static RequestSpecification publicSpec;
     protected static RequestSpecification authSpec;
-    protected static Integer accountId;
     protected static ClientRequest clienteRendaNormal;
 
     @BeforeSuite
@@ -67,15 +65,14 @@ public abstract class BaseApiTestSetup {
             .statusCode(200);
     }
 
-    public static void customTime(Integer hora, Integer minuto, Integer segundo, Boolean fixo) {
-        var baseDate = LocalDate.of(2026, 12, 14);
-        var customTime = LocalTime.of(hora, minuto, segundo);
+    public static void customTime(LocalDateTime dateTime, Boolean fixo) {
         given()
             .spec(publicSpec)
-            .body(new CustomTimeRequest(LocalDateTime.of(baseDate, customTime), fixo))
+            .body(new CustomTimeRequest(dateTime, fixo))
         .when()
-            .post("/suporte/relogio")
+            .put("/suporte/relogio")
         .then()
+            .log().ifValidationFails()
             .statusCode(200);
     }
 
@@ -102,6 +99,22 @@ public abstract class BaseApiTestSetup {
             .statusCode(201)
             .body("id", is(notNullValue()))
             .extract().path("id");
+    }
+
+    public enum TipoConta{
+        CORRENTE, POUPANCA
+    }
+    protected Integer openAccount(RequestSpecification spec, TipoConta tipo) {
+        return given()
+                .spec(spec)
+                .body(new AccountRequest(tipo.toString()))
+            .when()
+                .post("/contas")
+            .then()
+                .log().ifValidationFails()
+                .statusCode(201)
+                .body("id", is(notNullValue()))
+                .extract().path("id");
     }
 
 }

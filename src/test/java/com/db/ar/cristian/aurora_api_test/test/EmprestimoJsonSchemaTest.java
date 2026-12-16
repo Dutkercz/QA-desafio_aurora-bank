@@ -11,6 +11,7 @@ public class EmprestimoJsonSchemaTest extends BaseApiTestSetup {
 
     @Test
     public void emprestimoJsonSchemaTest(){
+        var accountId = openAccount(authSpec, TipoConta.CORRENTE);
         var emprestimoRequest = new EmprestimoRequest(accountId, 15000.0f,
                                     36, clienteRendaNormal.email(), clienteRendaNormal.senha(), "");
 
