@@ -1,6 +1,7 @@
 package com.db.ar.cristian.aurora_api_test.test;
 
 import com.db.ar.cristian.aurora_api_test.config.BaseApiTestSetup;
+import com.db.ar.cristian.aurora_api_test.factory.ClientFactory;
 import com.db.ar.cristian.aurora_api_test.model.EmprestimoRequest;
 import org.testng.annotations.Test;
 
@@ -11,12 +12,14 @@ public class EmprestimoJsonSchemaTest extends BaseApiTestSetup {
 
     @Test
     public void emprestimoJsonSchemaTest(){
-        var accountId = openAccount(authSpec, TipoConta.CORRENTE);
+        var cliente = ClientFactory.validClientRequest();
+        var spec = cadastrarEAutenticar(cliente);
+        var accountId = openAccount(spec, TipoConta.CORRENTE);
         var emprestimoRequest = new EmprestimoRequest(accountId, 15000.0f,
-                                    36, clienteRendaNormal.email(), clienteRendaNormal.senha(), "");
+                                    36, cliente.email(), cliente.senha(), "");
 
         given()
-                .spec(authSpec)
+                .spec(spec)
                 .body(emprestimoRequest)
         .when()
                 .post("/emprestimos")

@@ -4,7 +4,6 @@ import com.db.ar.cristian.aurora_api_test.config.BaseApiTestSetup;
 import com.db.ar.cristian.aurora_api_test.factory.ClientFactory;
 import com.db.ar.cristian.aurora_api_test.model.ClientRequest;
 import com.db.ar.cristian.aurora_api_test.model.EmprestimoRequest;
-import com.db.ar.cristian.aurora_api_test.model.LoginRequest;
 import com.db.ar.cristian.aurora_api_test.model.SimulacaoEmprestimoRequest;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
@@ -28,8 +27,9 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
 
     @Test(description = "Retorna a lista de emprestimos do cliente autenticado")
     void deveRetornarEmprestimoComSucesso() {
+        var spec = cadastrarEAutenticar(ClientFactory.validClientRequest());
         given()
-                .spec(authSpec)
+                .spec(spec)
         .when()
                 .get("/emprestimos")
         .then()
@@ -52,12 +52,13 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
 
     @Test(description = "Quando o cliente atender os requisitos, a simulação deve retornar sucesso")
     void deveRealizarUmaSimulacaoAprovada() {
+        var spec = cadastrarEAutenticar(ClientFactory.validClientRequest());
         var valor = 15000f;
         var parcelas = 36;
         var simulacaoRequest = new SimulacaoEmprestimoRequest(valor, parcelas);
 
         given()
-            .spec(authSpec)
+            .spec(spec)
             .body(simulacaoRequest)
         .when()
             .post("/emprestimos/simulacoes")
@@ -73,12 +74,13 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
 
     @Test(description = "Erro ao simular com comprometimento acima de 20% para rendas 15k ou menos")
     void naoDeveRealizarUmaSimulacaoComSucesso() {
+        var spec = cadastrarEAutenticar(ClientFactory.validClientRequest());
         var valor = 30000f;
         var parcelas = 36;
         var simulacaoRequest = new SimulacaoEmprestimoRequest(valor, parcelas);
 
         given()
-            .spec(authSpec)
+            .spec(spec)
             .body(simulacaoRequest)
         .when()
             .post("/emprestimos/simulacoes")
@@ -92,17 +94,14 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
 
     @Test(description = "Testa o limite de comprometimento de renda de 20% pra rendas até de 15k")
     void deveRealizarUmaSimulacaoComSucessoRendaAte15k() {
-        var randomClient = ClientFactory.validCustomRendaClientRequest("15000");
-        registerClient(randomClient);
-        var login = new LoginRequest(randomClient.cpf(), randomClient.senha());
-        var token = getLoginToken(login);
+        var spec = cadastrarEAutenticar(ClientFactory.validCustomRendaClientRequest("15000"));
 
         var valor = 31339.80f; //valor maximo permitido em 12x para uma renda de 15k exatos e 20% de comprometimento
         var parcelas = 12;
         var simulacaoRequest = new SimulacaoEmprestimoRequest(valor, parcelas);
 
         given()
-                .spec(customAuthSpec(token))
+                .spec(spec)
                 .body(simulacaoRequest)
                 .log().body()
                 .when()
@@ -119,17 +118,14 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
 
     @Test(description = "Erro ao simular com comprometimento acima de 20% para renda de até 15k exatos")
     void naoDeveRealizarUmaSimulacaoAprovadaNoLimiteDaRenda() {
-        var randomClient = ClientFactory.validCustomRendaClientRequest("15000");
-        registerClient(randomClient);
-        var login = new LoginRequest(randomClient.cpf(), randomClient.senha());
-        var token = getLoginToken(login);
+        var spec = cadastrarEAutenticar(ClientFactory.validCustomRendaClientRequest("15000"));
 
         var valor = 31339.90f; //valor alguns centavos acima do permitido em 12x para uma renda de 15k exatos
         var parcelas = 12;
         var simulacaoRequest = new SimulacaoEmprestimoRequest(valor, parcelas);
 
         given()
-            .spec(customAuthSpec(token))
+            .spec(spec)
             .body(simulacaoRequest)
         .when()
             .post("/emprestimos/simulacoes")
@@ -146,10 +142,7 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
     @Test(description = "Erro ao simular quando tiver empréstimo já contratado")
     void naoAprovarSimulacaoParcelaExcedeLimiteDaRenda() {
         var randomClient = ClientFactory.validCustomRendaClientRequest("10000");
-        registerClient(randomClient);
-        var login = new LoginRequest(randomClient.cpf(), randomClient.senha());
-        var token = getLoginToken(login);
-        var customSpec = customAuthSpec(token);
+        var customSpec = cadastrarEAutenticar(randomClient);
         var contaId = openAccount(customSpec, TipoConta.CORRENTE);
         var emprestimoRequest = new EmprestimoRequest(contaId, 19000f, 12, randomClient.email(),
                                                       randomClient.senha(), "");
@@ -185,16 +178,13 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
 
     @Test(description = "Testa o limite de comprometimento de renda de 50% pra rendas acima de 15k")
     void deveRealizarUmaSimulacaoComSucessoRendaAlta() {
-        var randomClient = ClientFactory.validCustomRendaClientRequest("15000.02");
-        registerClient(randomClient);
-        var login = new LoginRequest(randomClient.cpf(), randomClient.senha());
-        var token = getLoginToken(login);
+        var spec = cadastrarEAutenticar(ClientFactory.validCustomRendaClientRequest("15000.02"));
 
         var valor = 78349.65f; // em 12x é o valor máximo que passaria
         var parcelas = 12;
         var simulacaoRequest = new SimulacaoEmprestimoRequest(valor, parcelas);
         given()
-                .spec(customAuthSpec(token))
+                .spec(spec)
                 .body(simulacaoRequest)
                 .log().body()
                 .when()
@@ -210,16 +200,13 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
 
     @Test(description = "Testa o limite de comprometimento de renda de 50% pra rendas acimas de 15k")
     void naoDeveRealizarUmaSimulacaoComSucessoRendaAlta() {
-        var randomClient = ClientFactory.validCustomRendaClientRequest("15000.02");
-        registerClient(randomClient);
-        var login = new LoginRequest(randomClient.cpf(), randomClient.senha());
-        var token = getLoginToken(login);
+        var spec = cadastrarEAutenticar(ClientFactory.validCustomRendaClientRequest("15000.02"));
 
         var valor = 78349.70f; // em 12x esse valor não deve passar, por algumas moedas...
         var parcelas = 12;
         var simulacaoRequest = new SimulacaoEmprestimoRequest(valor, parcelas);
         given()
-                .spec(customAuthSpec(token))
+                .spec(spec)
                 .body(simulacaoRequest)
                 .log().body()
                 .when()
@@ -262,10 +249,11 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
     @Test(dataProvider = "limitesDeHorario",
             description = "Consulta a janela de contratação nos limites do horário de Brasília")
     void deveConsultarHorario(int hora, int minuto, int segundo, boolean permitido) {
+        var spec = cadastrarEAutenticar(ClientFactory.validClientRequest());
         customTime(LocalDateTime.of(2026,12,14,
                                     hora, minuto, segundo), true);
 
-        baseGet(authSpec, "/emprestimos/horario")
+        baseGet(spec, "/emprestimos/horario")
                 .statusCode(200)
                 .body("permitido", is(permitido))
                 .body("abertura", startsWith("08:00"))
@@ -296,10 +284,7 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
         customTime(LocalDateTime.of(2026,12,14,19, 0,0), true);
 
         var randomClient = ClientFactory.validCustomRendaClientRequest("15000.00");
-        registerClient(randomClient);
-        var login = new LoginRequest(randomClient.cpf(), randomClient.senha());
-        var token = getLoginToken(login);
-        var customSpec = customAuthSpec(token);
+        var customSpec = cadastrarEAutenticar(randomClient);
         var accountId = openAccount(customSpec, TipoConta.CORRENTE);
         var emprestimoRequest = new EmprestimoRequest(accountId, 10000f, 12, randomClient.email(),
                               randomClient.senha(), "");
@@ -398,10 +383,7 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
         customTime(LocalDateTime.of(2026,12,14,7, 59,59), true);
 
         var randomClient = ClientFactory.validCustomRendaClientRequest("15000.00");
-        registerClient(randomClient);
-        var login = new LoginRequest(randomClient.cpf(), randomClient.senha());
-        var token = getLoginToken(login);
-        var customSpec = customAuthSpec(token);
+        var customSpec = cadastrarEAutenticar(randomClient);
         var accountId = openAccount(customSpec, TipoConta.CORRENTE);
         var emprestimoRequest = new EmprestimoRequest(accountId, 10000f, 12, randomClient.email(),
                                                                        randomClient.senha(), "");
@@ -427,10 +409,7 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
         customTime(LocalDateTime.of(2026,12,14,12, 0, 0), true);
 
         var randomClient = ClientFactory.validCustomRendaClientRequest("10000.00");
-        registerClient(randomClient);
-        var login = new LoginRequest(randomClient.cpf(), randomClient.senha());
-        var token = getLoginToken(login);
-        var customSpec = customAuthSpec(token);
+        var customSpec = cadastrarEAutenticar(randomClient);
         var accountId = openAccount(customSpec, TipoConta.CORRENTE);
 
         var requestBody = new EmprestimoRequest(
@@ -467,10 +446,7 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
         customTime(LocalDateTime.of(2026,12,14,12, 0,0), true);
 
         var randomClient = ClientFactory.validCustomRendaClientRequest("15000.00");
-        registerClient(randomClient);
-        var login = new LoginRequest(randomClient.cpf(), randomClient.senha());
-        var token = getLoginToken(login);
-        var customSpec = customAuthSpec(token);
+        var customSpec = cadastrarEAutenticar(randomClient);
         var accountId = openAccount(customSpec, TipoConta.CORRENTE);
         var emprestimoRequest = new EmprestimoRequest(accountId, 21000f, 24, randomClient.email(),
                                                       randomClient.senha(), null);
@@ -486,10 +462,7 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
         customTime(LocalDateTime.of(2026,12,14,12, 0, 0), true);
 
         var randomClient = ClientFactory.validCustomRendaClientRequest("16000.00");
-        registerClient(randomClient);
-        var login = new LoginRequest(randomClient.cpf(), randomClient.senha());
-        var token = getLoginToken(login);
-        var customSpec = customAuthSpec(token);
+        var customSpec = cadastrarEAutenticar(randomClient);
         var accountId = openAccount(customSpec, TipoConta.CORRENTE);
         var emprestimoRequest = new EmprestimoRequest(accountId, 15000f, 12, randomClient.email(),
                                                       randomClient.senha(), "");
@@ -506,10 +479,7 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
         customTime(LocalDateTime.of(2026,12,14,12, 0, 0), true);
 
         var randomClient = ClientFactory.validCustomRendaClientRequest("16000.00");
-        registerClient(randomClient);
-        var login = new LoginRequest(randomClient.cpf(), randomClient.senha());
-        var token = getLoginToken(login);
-        var customSpec = customAuthSpec(token);
+        var customSpec = cadastrarEAutenticar(randomClient);
         var accountId = openAccount(customSpec, TipoConta.CORRENTE);
 
         var requestBody = new EmprestimoRequest(
@@ -545,10 +515,7 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
         customTime(LocalDateTime.of(2026,12,14,12, 0, 0), true);
 
         var randomClient = ClientFactory.validCustomRendaClientRequest("16000.00");
-        registerClient(randomClient);
-        var login = new LoginRequest(randomClient.cpf(), randomClient.senha());
-        var token = getLoginToken(login);
-        var customSpec = customAuthSpec(token);
+        var customSpec = cadastrarEAutenticar(randomClient);
         var accountId = openAccount(customSpec, TipoConta.CORRENTE);
         var emprestimoRequest = new EmprestimoRequest(accountId, 60000f, 24, randomClient.email(),
                                                       randomClient.senha(), "Compra de Moto");
@@ -766,10 +733,7 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
 
     private ClienteComConta clienteComContaESpec(String renda) {
         var cliente = ClientFactory.validCustomRendaClientRequest(renda);
-        registerClient(cliente);
-
-        var token = getLoginToken(new LoginRequest(cliente.cpf(), cliente.senha()));
-        var spec = customAuthSpec(token);
+        var spec = cadastrarEAutenticar(cliente);
         return new ClienteComConta(cliente, spec, openAccount(spec, TipoConta.CORRENTE));
     }
 

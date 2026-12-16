@@ -1,6 +1,5 @@
 package com.db.ar.cristian.aurora_api_test.config;
 
-import com.db.ar.cristian.aurora_api_test.factory.ClientFactory;
 import com.db.ar.cristian.aurora_api_test.model.AccountRequest;
 import com.db.ar.cristian.aurora_api_test.model.ClientRequest;
 import com.db.ar.cristian.aurora_api_test.model.CustomTimeRequest;
@@ -22,8 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public abstract class BaseApiTestSetup {
 
     protected static RequestSpecification publicSpec;
-    protected static RequestSpecification authSpec;
-    protected static ClientRequest clienteRendaNormal;
 
     @BeforeSuite
     public void setup() {
@@ -35,14 +32,6 @@ public abstract class BaseApiTestSetup {
         publicSpec = new RequestSpecBuilder()
                 .setContentType(ContentType.JSON)
                 .setAccept(ContentType.JSON).build();
-
-        clienteRendaNormal = ClientFactory.validClientRequest();
-        var clientLogin = new LoginRequest(clienteRendaNormal.cpf(), clienteRendaNormal.senha());
-
-        registerClient(clienteRendaNormal);
-        var token = getLoginToken(clientLogin);
-
-        authSpec = customAuthSpec(token);
     }
 
     @AfterSuite
@@ -51,7 +40,13 @@ public abstract class BaseApiTestSetup {
         assertEquals(0, DatabaseCleanup.verifyTables("clientes"));
     }
 
-    protected static RequestSpecification customAuthSpec(String token) {
+    protected static RequestSpecification cadastrarEAutenticar(ClientRequest cliente) {
+        registerClient(cliente);
+        var login = new LoginRequest(cliente.cpf(), cliente.senha());
+        return customAuthSpec(getLoginToken(login));
+    }
+
+    private static RequestSpecification customAuthSpec(String token) {
         return new RequestSpecBuilder().addRequestSpecification(publicSpec)
                                        .addHeader("Authorization", "Bearer " + token).build();
     }
@@ -89,8 +84,8 @@ public abstract class BaseApiTestSetup {
                 .extract().path("token");
     }
 
-    protected static Integer registerClient(ClientRequest client) {
-        return given(publicSpec)
+    protected static void registerClient(ClientRequest client) {
+        given(publicSpec)
             .body(client)
         .when()
             .post("/clientes")
