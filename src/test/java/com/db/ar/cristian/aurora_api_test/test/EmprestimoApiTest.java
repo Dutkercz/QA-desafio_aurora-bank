@@ -263,7 +263,7 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
             description = "Consulta a janela de contratação nos limites do horário de Brasília")
     void deveConsultarHorario(int hora, int minuto, int segundo, boolean permitido) {
         customTime(LocalDateTime.of(2026,12,14,
-                                    hora, minuto, segundo), permitido);
+                                    hora, minuto, segundo), true);
 
         baseGet(authSpec, "/emprestimos/horario")
                 .statusCode(200)

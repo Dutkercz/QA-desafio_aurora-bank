@@ -89,8 +89,8 @@ public abstract class BaseApiTestSetup {
                 .extract().path("token");
     }
 
-    protected static void registerClient(ClientRequest client) {
-        given(publicSpec)
+    protected static Integer registerClient(ClientRequest client) {
+        return given(publicSpec)
             .body(client)
         .when()
             .post("/clientes")
