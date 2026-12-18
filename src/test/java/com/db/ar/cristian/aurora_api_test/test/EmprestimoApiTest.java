@@ -715,6 +715,76 @@ public class EmprestimoApiTest extends BaseApiTestSetup {
         validarSaldo(cliente, cliente.contaId(), 0f);
     }
 
+    @Test(description = "Antecipa parcela em três meses com desconto e registra a antecipação na consulta")
+    void deveAnteciparParcelaComTresMesesDeDesconto() {
+        var cliente = clienteComContaESpec("10000");
+        var dataPagamento = LocalDateTime.of(2026, 12, 14, 12, 0, 10);
+        customTime(dataPagamento, true);
+
+        var id = pedidoDeEmprestimoComSucesso(cliente, 10000f, 12);
+
+        validarSaldo(cliente, cliente.contaId(), 10000f);
+
+        baseGet(cliente.spec(), "/emprestimos/" + id + "/parcelas")
+                .statusCode(200)
+                .rootPath("find { it.numero == 3 }")
+                    .body("vencimento", is("2027-03-14"))
+                    .body("valor", is(957.25f))
+                    .body("paga", is(false))
+                    .body("mesesParaVencimento", is(3))
+                    .body("tipoPagamento", is("ANTECIPACAO"))
+                    .body("valorParaPagamento", is(896.75f));
+
+        pagarEmprestimo(cliente, id, 3, cliente.contaId())
+                .statusCode(200)
+                .body("numero", is(3))
+                .body("paga", is(true))
+                .body("antecipada", is(true))
+                .body("valorPago", is(896.75f));
+
+        validarSaldo(cliente, cliente.contaId(), 9103.25f);
+
+        baseGet(cliente.spec(), "/emprestimos/" + id + "/parcelas?pagas=true")
+                .statusCode(200)
+                .body("$", hasSize(1))
+                .body("[0].numero", is(3))
+                .body("[0].paga", is(true))
+                .body("[0].antecipada", is(true))
+                .body("[0].valorPago", is(896.75f))
+                .body("[0].pagaEm", is(dataPagamento.toString()));
+    }
+
+    @Test(description = "Antecipa parcela em três meses com desconto e registra a antecipação na consulta")
+    void deveFalharAoPagarEmprestimoComContaImpropia() {
+        var dataPagamento = LocalDateTime.of(2026, 12, 14, 12, 0, 10);
+        customTime(dataPagamento, true);
+
+        //cliente que vai fornecer o contaId errado para tentar debitar o pagamento do emprestimo
+        var outroCliente = clienteComContaESpec("10000");
+
+        var clienteCorreto = clienteComContaESpec("10000");
+        var idEmprestimo = pedidoDeEmprestimoComSucesso(clienteCorreto, 10000f, 12);
+
+        baseGet(clienteCorreto.spec(), "/emprestimos/" + idEmprestimo + "/parcelas")
+                .statusCode(200)
+                .rootPath("find { it.numero == 3 }")
+                    .body("vencimento", is("2027-03-14"))
+                    .body("valor", is(957.25f))
+                    .body("paga", is(false))
+                    .body("mesesParaVencimento", is(3))
+                    .body("tipoPagamento", is("ANTECIPACAO"))
+                    .body("valorParaPagamento", is(896.75f));
+
+        pagarEmprestimo(clienteCorreto, idEmprestimo, 3, outroCliente.contaId) //passando conta errada
+                .body("mensagem", is("Esta conta pertence a outro cliente"));
+
+        validarSaldo(clienteCorreto, clienteCorreto.contaId(), 10000.0F);
+
+        baseGet(clienteCorreto.spec(), "/emprestimos/" + idEmprestimo + "/parcelas?pagas=true")
+                .statusCode(200)
+                .body("$", hasSize(0));
+    }
+
 //    =====================================================================
 
     private static ValidatableResponse contrataEmprestimo(RequestSpecification customSpec, EmprestimoRequest emprestimoRequest) {
